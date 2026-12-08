@@ -1,6 +1,6 @@
 # Trainetic
 
-A single-user workout tracker for your own computer. It runs locally and stores data in `data/trainetic.sqlite`.
+A single-user workout tracker for your own computer, built with Next.js, React and TypeScript. It runs locally and stores data in `data/trainetic.sqlite`.
 
 ## Run
 
@@ -27,4 +27,4 @@ The tools list and save exercises, routines and workouts in the same local datab
 
 The starter exercise library is deliberately small and uses no third-party exercise images. The training photograph on the overview was generated for this project. Workouts record a set count, rep text, one weight, optional distance and duration per exercise; individual set weights, a running rest timer, accounts, synchronization and cloud deployment are not implemented yet. Save an in-progress workout to resume it later.
 
-Run `npm test` to build Next.js and check storage, HTTP and MCP behavior.
+Run `npm run typecheck` for strict TypeScript checks. Run `npm test` to build Next.js and check storage, HTTP and MCP behavior. The `mcp.js` launcher remains available for existing MCP client configurations; its implementation is in TypeScript.

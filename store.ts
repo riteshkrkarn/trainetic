@@ -17,27 +17,28 @@ const initial = [
   ['Yoga', 'Mobility', 'None', 'Full body'], ['Stretching', 'Mobility', 'None', 'Full body']
 ];
 const put = db.prepare('INSERT INTO records(kind,id,data) VALUES(?,?,?) ON CONFLICT(kind,id) DO UPDATE SET data=excluded.data');
-if (!db.prepare("SELECT count(*) AS count FROM records WHERE kind='exercises'").get().count) {
+if (!db.prepare("SELECT count(*) AS count FROM records WHERE kind='exercises'").get()?.count) {
   for (const [name, category, equipment, muscle] of initial) {
     const value = { id: randomUUID(), name, category, equipment, muscle };
     put.run('exercises', value.id, JSON.stringify(value));
   }
 }
-export function list(kind) {
+export function list(kind: string) {
   if (!kinds.includes(kind)) throw new Error('Unknown collection');
-  return db.prepare('SELECT data FROM records WHERE kind=? ORDER BY rowid DESC').all(kind).map(row => JSON.parse(row.data));
+  return db.prepare('SELECT data FROM records WHERE kind=? ORDER BY rowid DESC').all(kind).map(row => JSON.parse(row.data as string));
 }
-export function save(kind, input) {
+export function save(kind: string, input: unknown) {
   if (!kinds.includes(kind) || !input || typeof input !== 'object' || Array.isArray(input)) throw new Error('Invalid record');
-  if (input.id !== undefined && (typeof input.id !== 'string' || !input.id)) throw new Error('Invalid record id');
-  const previous = input.id ? db.prepare('SELECT data FROM records WHERE kind=? AND id=?').get(kind, input.id) : null;
-  if (input.id && !previous) throw new Error('Record not found');
-  const value = { ...(previous ? JSON.parse(previous.data) : {}), ...input };
+  const record = input as Record<string, unknown>;
+  if (record.id !== undefined && (typeof record.id !== 'string' || !record.id)) throw new Error('Invalid record id');
+  const previous = typeof record.id === 'string' ? db.prepare('SELECT data FROM records WHERE kind=? AND id=?').get(kind, record.id) : null;
+  if (record.id && !previous) throw new Error('Record not found');
+  const value = { ...(previous ? JSON.parse(previous.data as string) : {}), ...record };
   const name = typeof value.name === 'string' ? value.name.trim() : '';
   if (!name || name.length > 120) throw new Error('Name is required (maximum 120 characters)');
   if (kind !== 'exercises') {
     if (value.exercises === undefined) value.exercises = [];
-    if (!Array.isArray(value.exercises) || value.exercises.some(exercise => !exercise || typeof exercise !== 'object' || Array.isArray(exercise) || typeof exercise.name !== 'string' || !exercise.name.trim())) throw new Error('Exercises must be a list of named exercises');
+    if (!Array.isArray(value.exercises) || value.exercises.some((exercise: unknown) => !exercise || typeof exercise !== 'object' || Array.isArray(exercise) || typeof (exercise as Record<string, unknown>).name !== 'string' || !(exercise as {name: string}).name.trim())) throw new Error('Exercises must be a list of named exercises');
   }
   if (kind === 'workouts') {
     if (value.date === undefined) value.date = new Date().toLocaleDateString('en-CA');
@@ -46,12 +47,12 @@ export function save(kind, input) {
     if (!['in_progress', 'completed'].includes(value.status)) throw new Error('Invalid workout status');
     if (value.duration !== undefined && value.duration !== '' && (!Number.isFinite(Number(value.duration)) || Number(value.duration) < 0)) throw new Error('Duration must be a non-negative number');
   }
-  value.id = input.id || randomUUID();
+  value.id = record.id || randomUUID();
   value.name = name;
   put.run(kind, value.id, JSON.stringify(value));
   return value;
 }
-export function remove(kind, id) {
+export function remove(kind: string, id: string) {
   if (!kinds.includes(kind)) throw new Error('Unknown collection');
   return db.prepare('DELETE FROM records WHERE kind=? AND id=?').run(kind, id).changes > 0;
 }
