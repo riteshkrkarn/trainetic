@@ -1,18 +1,14 @@
-import { list, save } from '../../../store';
-export const runtime = 'nodejs';
-export const dynamic = 'force-dynamic';
+import { readJson, withStore } from '../../../server/api';
 
-function allowed(request: Request) {
-  const host = request.headers.get('host') || '';
-  const url = new URL(`http://${host}`);
-  const origin = request.headers.get('origin');
-  return ['localhost', '127.0.0.1'].includes(url.hostname) && (!origin || origin === `http://${host}`);
+export const runtime = 'nodejs';
+type Context = { params: Promise<{ kind: string }> };
+
+export async function GET(request: Request, { params }: Context) {
+  const { kind } = await params;
+  return withStore(request, async store => store.list(kind));
 }
-export async function GET(request: Request, { params }: { params: Promise<{ kind: string }> }) {
-  try { if (!allowed(request)) throw new Error('Origin not allowed'); const { kind } = await params; return Response.json(list(kind), { headers: { 'Cache-Control': 'no-store' } }); }
-  catch (error) { return Response.json({ error: error instanceof Error ? error.message : 'Invalid request' }, { status: 400 }); }
-}
-export async function POST(request: Request, { params }: { params: Promise<{ kind: string }> }) {
-  try { if (!allowed(request)) throw new Error('Origin not allowed'); const { kind } = await params; const body = await request.text(); if (body.length > 1000000) throw new Error('Request too large'); return Response.json(save(kind, JSON.parse(body))); }
-  catch (error) { return Response.json({ error: error instanceof Error ? error.message : 'Invalid request' }, { status: 400 }); }
+
+export async function POST(request: Request, { params }: Context) {
+  const { kind } = await params;
+  return withStore(request, async store => store.save(kind, await readJson(request)));
 }

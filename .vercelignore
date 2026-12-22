@@ -1,0 +1,7 @@
+data/
+.env*
+.next/
+node_modules/
+test/
+e2e/
+.impeccable/

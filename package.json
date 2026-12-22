@@ -9,6 +9,8 @@
     "typecheck": "tsc --noEmit",
     "start": "next start -H 127.0.0.1",
     "mcp": "node mcp.js",
+    "db:migrate": "tsx scripts/migrate.ts",
+    "preview:cloud": "npm run build && node scripts/preview-cloud.mjs",
     "test": "npm run build && node --test",
     "test:ui": "npm run build && playwright test"
   },
@@ -16,19 +18,26 @@
     "node": ">=22.13"
   },
   "dependencies": {
+    "@better-auth/oauth-provider": "^1.7.31",
     "@modelcontextprotocol/server": "^2.6.0",
+    "better-auth": "^1.7.31",
+    "jose": "^6.3.1",
     "lucide-react": "^1.89.0",
     "next": "^16.5.1",
+    "pg": "^8.23.1",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
     "tsx": "^4.23.15",
     "zod": "^4.6.7"
   },
   "devDependencies": {
+    "@electric-sql/pglite": "^0.6.3",
+    "@electric-sql/pglite-socket": "^0.3.4",
     "@modelcontextprotocol/client": "^2.6.0",
     "@playwright/test": "^1.66.1",
     "@tailwindcss/turbopack": "^4.3.5",
     "@types/node": "^26.6.11",
+    "@types/pg": "^8.23.1",
     "@types/react": "^19.3.3",
     "@types/react-dom": "^19.3.0",
     "tailwindcss": "^4.3.5",

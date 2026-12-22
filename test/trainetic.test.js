@@ -22,7 +22,7 @@ test('web API and MCP share persisted workout data', async () => {
   ]) insert.run(exercise.id, JSON.stringify(exercise));
   legacy.close();
   const port = 31357;
-  const env = { ...process.env, TRAINETIC_DATA_DIR: dir, PORT: String(port) };
+  const env = { ...process.env, TRAINETIC_MODE: 'local', TRAINETIC_DATA_DIR: dir, PORT: String(port) };
   const mcp = new Client({ name: 'trainetic-test', version: '1.0' });
   const web = spawn(process.execPath, ['node_modules/next/dist/bin/next', 'start', '-H', '127.0.0.1', '-p', String(port)], { env, stdio: ['ignore','pipe','pipe'] });
   try {
@@ -33,6 +33,8 @@ test('web API and MCP share persisted workout data', async () => {
       await new Promise(resolve => setTimeout(resolve, 200));
     }
     const exercises = await (await fetch(`${base}/api/exercises`)).json();
+    assert.equal((await fetch(base + '/api/mcp')).status, 404);
+    assert.equal((await fetch(base + '/api/auth/ok')).status, 404);
     assert.equal(exercises.length, 897);
     assert.equal(new Set(exercises.map(exercise => exercise.name.toLowerCase())).size, exercises.length);
     assert.equal(exercises.find(exercise => exercise.id === 'custom-row').muscle, 'Custom target');

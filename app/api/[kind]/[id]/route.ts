@@ -1,27 +1,19 @@
-import { exerciseGuide, remove } from '../../../../store';
+import { withStore } from '../../../../server/api';
+import { RecordError } from '../../../../server/cloud-store';
+
 export const runtime = 'nodejs';
+type Context = { params: Promise<{ kind: string; id: string }> };
 
-function checkOrigin(request: Request) {
-  const host = request.headers.get('host') || '';
-  const origin = request.headers.get('origin');
-  if (!['localhost', '127.0.0.1'].includes(new URL(`http://${host}`).hostname) || (origin && origin !== `http://${host}`)) throw new Error('Origin not allowed');
+export async function GET(request: Request, { params }: Context) {
+  const { kind, id } = await params;
+  return withStore(request, async store => {
+    const instructions = kind === 'exercises' && await store.exerciseGuide(id);
+    if (!instructions) throw new RecordError('Guide not found', 404);
+    return { instructions };
+  });
 }
 
-export async function GET(request: Request, { params }: { params: Promise<{ kind: string; id: string }> }) {
-  try {
-    checkOrigin(request);
-    const { kind, id } = await params;
-    const instructions = kind === 'exercises' && exerciseGuide(id);
-    if (!instructions) return Response.json({ error: 'Guide not found' }, { status: 404 });
-    return Response.json({ instructions });
-  } catch (error) {
-    return Response.json({ error: error instanceof Error ? error.message : 'Invalid request' }, { status: 400 });
-  }
-}
-
-export async function DELETE(request: Request, { params }: { params: Promise<{ kind: string; id: string }> }) {
-  try {
-    checkOrigin(request);
-    const { kind, id } = await params; return Response.json({ deleted: remove(kind, id) });
-  } catch (error) { return Response.json({ error: error instanceof Error ? error.message : 'Invalid request' }, { status: 400 }); }
+export async function DELETE(request: Request, { params }: Context) {
+  const { kind, id } = await params;
+  return withStore(request, async store => ({ deleted: await store.remove(kind, id) }));
 }

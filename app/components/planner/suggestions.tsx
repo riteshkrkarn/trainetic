@@ -1,11 +1,12 @@
 import { useEffect, useState } from 'react';
 import { MessagesSquare, X } from 'lucide-react';
-import type { Draft, Proposal } from '../../../types';
-import { request } from '../../lib/training-data';
+import type { Draft, Proposal, Routine } from '../../../types';
+import { useRequest } from '../../lib/training-data';
 import { RecordList, RecordRow } from '../records';
 import { Button, ErrorMessage, SectionHeading } from '../ui';
 
-export function Suggestions({ onEdit }: { onEdit: (draft: Draft) => void }) {
+export function Suggestions({ onEdit, routines }: { onEdit: (draft: Draft) => void; routines: Routine[] }) {
+  const request = useRequest();
   const [items, setItems] = useState<Proposal[]>([]);
   const [error, setError] = useState('');
   const [revision, setRevision] = useState(0);
@@ -31,7 +32,7 @@ export function Suggestions({ onEdit }: { onEdit: (draft: Draft) => void }) {
       version++;
       window.removeEventListener('focus', refresh);
     };
-  }, [revision]);
+  }, [revision, request, routines]);
 
   async function dismiss(item: Proposal) {
     if (!window.confirm(`Dismiss "${item.name}"?`)) return;

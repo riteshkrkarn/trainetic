@@ -1,6 +1,6 @@
 # Trainetic
 
-A single-user workout tracker for your own computer, built with Next.js, React, TypeScript and Tailwind CSS v4. It runs locally and stores data in `data/trainetic.sqlite`.
+A workout tracker built with Next.js, React, TypeScript and Tailwind CSS v4. Local mode is the default and uses `data/trainetic.sqlite` for a single user. Optional cloud mode adds accounts, PostgreSQL, synchronization and remote MCP over OAuth.
 
 ## Run
 
@@ -12,6 +12,12 @@ npm run dev
 ```
 
 Open http://127.0.0.1:3000. Leave the terminal running while using the app; press Ctrl+C to stop it. For a production build, run `npm run build` followed by `npm start`. Back up the `data` folder when the server and MCP process are stopped.
+
+## Try accounts and synchronization
+
+Run `npm run preview:cloud` and open http://127.0.0.1:31862. Use a test email and a disposable password. Sign in from another browser profile and try **Sync now**. Stopping the preview discards its in-memory PostgreSQL database. This leaves local workout history untouched. Close the preview before running tests.
+
+See [Deployment and remote MCP](DEPLOYMENT.md) for the Supabase and Vercel evaluation, server settings, migration and OAuth instructions.
 
 ## Connect a local MCP client
 
@@ -86,4 +92,5 @@ Open **Progress** to explore completed workouts by month or exercise. Select a c
 
 - `npm run typecheck` runs strict TypeScript checks.
 - `npm test` builds Next.js and checks workout calculations, planning, catalog upgrades, storage, HTTP and MCP behavior. A real stdio test client verifies the reference answers in [coach-evaluation.xml](test/coach-evaluation.xml) against isolated fixtures.
-- `npm run test:ui` builds Next.js and runs Playwright in headless Google Chrome at desktop and mobile sizes. It requires Chrome installed locally and port 31861 available. The tests use a separate SQLite database under `.next`.
+- `npm run test:ui` builds Next.js and runs Playwright in headless Google Chrome at desktop and mobile sizes. It requires Chrome installed locally.
+- Both suites use disposable databases. Run them separately. Leave ports 31357, 31861, 31862 and 31863 free for the local app, PostgreSQL emulator and cloud-mode tests.

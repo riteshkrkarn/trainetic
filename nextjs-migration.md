@@ -7,4 +7,4 @@
 - [x] Verify a production build and API/MCP persistence using an isolated database.
 - [x] Check the dashboard and exercise selection in a browser.
 
-Exercise catalog expansion, individual-set tracking, and cloud deployment remain future work.
+The exercise catalog and individual-set tracking are in place. See [DEPLOYMENT.md](DEPLOYMENT.md) for the optional PostgreSQL account mode and the remaining hosted verification.

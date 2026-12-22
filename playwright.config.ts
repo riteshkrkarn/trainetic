@@ -15,7 +15,7 @@ export default defineConfig({
   webServer: {
     command: 'npm run start -- -p 31861',
     url: baseURL,
-    env: { TRAINETIC_DATA_DIR: join(process.cwd(), '.next', `ui-data-${process.pid}`) },
+    env: { TRAINETIC_MODE: 'local', TRAINETIC_DATA_DIR: join(process.cwd(), '.next', `ui-data-${process.pid}`) },
     reuseExistingServer: false,
   },
 });

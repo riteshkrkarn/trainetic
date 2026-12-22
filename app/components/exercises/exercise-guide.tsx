@@ -3,18 +3,23 @@ import type { Exercise } from '../../../types';
 import { Dialog } from '../dialog';
 import { Button, ErrorMessage } from '../ui';
 import { ExerciseVisual, MuscleMap } from './muscle-map';
+import { useAccount } from '../../lib/account';
 
 export function ExerciseGuide({ exercise, onClose }: { exercise: Exercise; onClose: () => void }) {
   const [steps, setSteps] = useState<string[]>([]);
   const [error, setError] = useState(false);
   const [attempt, setAttempt] = useState(0);
   const primary = exercise.primary ?? [exercise.muscle || 'Other'];
+  const account = useAccount();
 
   useEffect(() => {
     if (!exercise.catalogId) return;
     const controller = new AbortController();
     setError(false);
-    fetch(`/api/exercises/${encodeURIComponent(exercise.id)}`, { signal: controller.signal })
+    fetch(`/api/exercises/${encodeURIComponent(exercise.id)}`, {
+      signal: controller.signal,
+      headers: account ? { 'X-Trainetic-Account': account.id } : {},
+    })
       .then(response => {
         if (!response.ok) throw new Error('Guide unavailable');
         return response.json();
@@ -22,7 +27,7 @@ export function ExerciseGuide({ exercise, onClose }: { exercise: Exercise; onClo
       .then(data => setSteps(data.instructions))
       .catch(() => { if (!controller.signal.aborted) setError(true); });
     return () => controller.abort();
-  }, [exercise, attempt]);
+  }, [exercise, attempt, account]);
 
   return (
     <Dialog

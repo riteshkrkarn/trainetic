@@ -1,5 +1,6 @@
 export type Exercise = {
   id: string;
+  version?: string;
   name: string;
   category?: string;
   equipment?: string;
@@ -34,7 +35,7 @@ export type ExerciseEntry = {
   reps?: number | string;
   weight?: number | string;
 };
-export type Routine = { id: string; name: string; exercises: ExerciseEntry[] };
+export type Routine = { id: string; version?: string; name: string; exercises: ExerciseEntry[] };
 export type Workout = Routine & {
   date: string;
   duration?: number | string;

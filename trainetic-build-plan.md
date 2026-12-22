@@ -10,18 +10,19 @@ Build a mobile-friendly workout tracker with an authenticated MCP server that ca
 
 ## Build sequence
 
-- [ ] Establish a TypeScript web application and local development setup; verify a clean install and production build.
-- [ ] Model users, exercises, routines, planned sets, workouts and performed sets in a persistent database. Include weight, reps, duration and distance, units, notes, and rep ranges; verify data survives restart.
-- [ ] Add user authentication and isolate all data by account; verify cross-user reads and writes are rejected.
-- [ ] Build a searchable exercise catalog and custom exercises; verify strength and cardio entries can be found and created.
-- [ ] Build routine creation and editing with ordered exercises, sets, targets, notes and rest timers; verify the saved routine reloads correctly.
-- [ ] Build workout logging from a routine or from scratch, including completed sets and relevant measurements; verify an unfinished workout can be resumed and a completed one appears in history.
-- [ ] Add workout history and basic progress summaries; verify totals against recorded sample workouts.
-- [ ] Implement an MCP server using the same application services, with authenticated, user-scoped tools for exercises, routines and workouts; verify read and write operations from an MCP client and reject unauthorized access.
-- [ ] Verify the complete flow on mobile and desktop, including accessibility, validation, persistence, account isolation and MCP error handling.
+- [x] Build and verify the Next.js TypeScript app with Tailwind CSS and local SQLite.
+- [x] Persist local training records in SQLite and cloud account records in PostgreSQL.
+- [x] Add user authentication and isolate all data by account. Verify cross-user reads and writes are rejected.
+- [x] Build a searchable exercise catalog and custom exercises. Verify strength and cardio entries can be found and created.
+- [x] Build routine creation and editing with ordered exercises, sets, targets, notes and rest timers. Verify the saved routine reloads correctly.
+- [x] Build workout logging from a routine or from scratch, including completed sets and relevant measurements. Verify an unfinished workout can be resumed and a completed one appears in history.
+- [x] Add workout history and basic progress summaries. Verify totals against recorded sample workouts.
+- [x] Implement an MCP server using the same application services, with authenticated, user-scoped tools for exercises, routines and workouts. Verify read and write operations from an MCP client and reject unauthorized access.
+- [x] Run desktop and mobile flows, validation, account isolation and MCP permission tests.
+- [ ] Verify a live hosted pilot against the selected domain and database. Keep signup limited to testers while email verification and recovery remain open.
 
-## Decisions to resolve during implementation
+## Deployment decisions
 
-- Target Vercel for the web app and evaluate Supabase's free PostgreSQL, Auth and OAuth server for launch. Vercel Hobby is restricted to personal, non-commercial use; Supabase free projects may pause after inactivity.
-- Use OAuth 2.1 with PKCE for remote MCP authorization, subject to client compatibility and implementation verification. App sign-in method remains to be chosen.
-- Use only free-to-use exercise content and artwork. Evaluate the public-domain free-exercise-db, verify asset provenance before inclusion, and create original assets where needed.
+- Use the [deployment guide](DEPLOYMENT.md) to evaluate Vercel and Supabase PostgreSQL for a personal pilot.
+- Better Auth provides email and password sign-in and OAuth 2.1 with PKCE for remote MCP. Local SQLite and stdio remain available without an account.
+- Use the public-domain exercise catalog and original artwork described in [README.md](README.md).

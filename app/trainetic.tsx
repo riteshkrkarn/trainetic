@@ -15,7 +15,7 @@ import { ErrorMessage } from './components/ui';
 import { useTrainingData } from './lib/training-data';
 
 export default function Trainetic() {
-  const { data, loading, error, clearError, saveSession, addExercise, remove } = useTrainingData();
+  const { data, loading, error, clearError, saveSession, addExercise, remove, sync } = useTrainingData();
   const [{ view, draft }, setScreen] = useState<{ view: View; draft?: Draft }>({ view: 'overview' });
   const [libraryFilters, setLibraryFilters] = useState(emptyFilters);
 
@@ -90,7 +90,7 @@ export default function Trainetic() {
   }
 
   return (
-    <AppShell view={view} onNavigate={open}>
+    <AppShell view={view} onNavigate={open} onRefresh={sync}>
       {error && <ErrorMessage>{error}</ErrorMessage>}
       {loading ? <p role="status" className="p-12 text-muted">Loading your training...</p> : screen()}
     </AppShell>

@@ -28,7 +28,10 @@ const entry = z.strictObject({
   weight: measurement.optional(),
 });
 
-const identity = { id: z.string().min(1).optional(), name: name.optional() };
+const identity = {
+  id: z.string().min(1).optional(), name: name.optional(),
+  version: z.uuid().optional().describe('For a cloud update, include the version returned by the latest read.'),
+};
 const exercises = z.array(entry).describe('Ordered exercises. Supplying this field replaces the entire list.');
 export const saveSchemas = {
   exercise: z.strictObject({

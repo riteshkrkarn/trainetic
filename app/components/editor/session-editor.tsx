@@ -45,6 +45,7 @@ export function SessionEditor({ mode, draft, exercises, workouts, onSave, onCanc
       const autoMinutes = status === 'completed' ? Math.ceil(elapsedSeconds / 60) : '';
       await onSave({
         id: draft?.id,
+        version: draft?.version,
         proposalId: draft?.proposalId,
         name,
         exercises: rows.map(serializeEntry),

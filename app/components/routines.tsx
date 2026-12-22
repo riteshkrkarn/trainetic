@@ -21,7 +21,7 @@ export function Routines({ routines, exercises, workouts, onEdit, onStart, onDel
         description="Start from scratch or plan around the time you have."
         action={<Button onClick={() => onEdit()}><Plus size={17} /> New routine</Button>}
       />
-      <Suggestions onEdit={onEdit} />
+      <Suggestions onEdit={onEdit} routines={routines} />
       <SectionHeading
         title="Saved routines"
         description={`${routines.length} in your collection`}

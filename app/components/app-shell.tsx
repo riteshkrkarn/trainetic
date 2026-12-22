@@ -1,5 +1,7 @@
-import { useRef, type ReactNode } from 'react';
-import { Activity, CalendarDays, ChartNoAxesCombined, Home, Library, ListChecks, Menu, X } from 'lucide-react';
+import { useRef, useState, type ReactNode } from 'react';
+import { Activity, CalendarDays, ChartNoAxesCombined, Home, Library, ListChecks, LogOut, Menu, RefreshCw, X } from 'lucide-react';
+import { useAccount } from '../lib/account';
+import { Connections } from './auth/connections';
 import { Button } from './ui';
 
 const views = [
@@ -19,6 +21,19 @@ type NavigationProps = {
 };
 
 function Navigation({ view, onNavigate }: NavigationProps) {
+  const account = useAccount();
+  const [error, setError] = useState(false);
+  const [connections, setConnections] = useState(false);
+  async function signOut() {
+    if ((view === 'workout' || view === 'routine-editor') && !window.confirm('Sign out and discard any unsaved edits?')) return;
+    try {
+      const response = await fetch('/api/auth/sign-out', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' });
+      if (!response.ok) throw new Error();
+      window.location.replace('/sign-in');
+    } catch {
+      setError(true);
+    }
+  }
   const current = view === 'routine-editor' ? 'routines' : view;
   return (
     <div className="flex min-h-full flex-col bg-shell px-4 pt-8 pb-6">
@@ -56,15 +71,25 @@ function Navigation({ view, onNavigate }: NavigationProps) {
       </nav>
       <div className="mt-auto border-t border-line px-2.5 pt-5">
         <div className="flex items-center gap-2 text-[10px] font-bold tracking-wider text-muted">
-          <span className="size-2 rounded-full bg-online" /> LOCAL WORKSPACE
+          <span className="size-2 rounded-full bg-online" /> {account ? 'CLOUD WORKSPACE' : 'LOCAL WORKSPACE'}
         </div>
-        <p className="my-3 text-xs text-muted">Made for the way you move.</p>
+        {account ? (
+          <div className="grid justify-items-start">
+            <p className="mt-3 text-xs text-muted wrap-anywhere">{account.email}</p>
+            <Button variant="text" onClick={() => setConnections(true)}>Connected assistants</Button>
+            {connections && <Connections onClose={() => setConnections(false)} />}
+            <Button variant="text" onClick={signOut}><LogOut size={14} /> Sign out</Button>
+            {error && <p role="alert" className="text-xs text-rust">Could not sign out. Try again.</p>}
+          </div>
+        ) : <p className="my-3 text-xs text-muted">Made for the way you move.</p>}
       </div>
     </div>
   );
 }
 
-export function AppShell({ view, onNavigate, children }: NavigationProps & { children: ReactNode }) {
+export function AppShell({ view, onNavigate, children, onRefresh }: NavigationProps & { children: ReactNode; onRefresh: () => Promise<void> }) {
+  const account = useAccount();
+  const [syncing, setSyncing] = useState(false);
   const drawer = useRef<HTMLDialogElement>(null);
   const title = views.find(([id]) => id === view)?.[1] ?? 'Routine editor';
 
@@ -97,9 +122,16 @@ export function AppShell({ view, onNavigate, children }: NavigationProps & { chi
           TRAINETIC <span className="mx-2 text-[#a7acb5]">/</span> <strong className="font-semibold uppercase text-ink">{title}</strong>
         </div>
         <div className="flex items-center gap-2 text-[10px] font-bold tracking-wider text-muted">
-          <span className="size-2 rounded-full bg-online" />
-          <span className="max-tablet:sr-only">LOCAL MODE</span>
-          <span className="grid size-8 place-items-center rounded-full bg-cobalt-light text-sm text-cobalt-dark tablet:ml-3.5">T</span>
+          {account ? (
+            <Button variant="text" disabled={syncing} aria-label="Refresh cloud data"
+              onClick={async () => { setSyncing(true); try { await onRefresh(); } finally { setSyncing(false); } }}>
+              <RefreshCw className={syncing ? 'animate-spin' : ''} size={16} />
+              <span className="max-tablet:sr-only">{syncing ? 'Syncing' : 'Sync now'}</span>
+            </Button>
+          ) : <><span className="size-2 rounded-full bg-online" /><span className="max-tablet:sr-only">LOCAL MODE</span></>}
+          <span className="grid size-8 place-items-center rounded-full bg-cobalt-light text-sm text-cobalt-dark tablet:ml-3.5">
+            {account?.name[0]?.toUpperCase() || 'T'}
+          </span>
         </div>
       </header>
       <main className="mx-auto max-w-[1490px] px-[5%] pt-8 pb-16 tablet:pt-11 tablet:pb-20">
