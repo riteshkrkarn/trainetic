@@ -4,9 +4,80 @@ import { fileURLToPath } from 'node:url';
 process.chdir(dirname(fileURLToPath(import.meta.url)));
 const { list, save } = await import('./store.ts');
 
+const { setTypes } = await import('./types.ts');
+const { maxSets } = await import('./training.ts');
+const measurement = { type: ['number', 'string'] };
+const seconds = { type: 'integer', minimum: 0 };
+const entrySchema = {
+  type: 'object',
+  required: ['name'],
+  properties: {
+    name: { type: 'string' },
+    note: { type: 'string' },
+    duration: { ...measurement, description: 'Minutes' },
+    distance: { ...measurement, description: 'Kilometres' },
+    rest: { ...measurement, description: 'Rest seconds after a set or superset round. Zero disables rest.' },
+    supersetWithNext: { type: 'boolean', description: 'Link to the next exercise in this ordered list.' },
+    setDetails: {
+      type: 'array',
+      maxItems: maxSets,
+      description: 'Ordered sets. Takes precedence over legacy sets, reps and weight fields.',
+      items: {
+        type: 'object',
+        properties: {
+          type: { type: 'string', enum: setTypes },
+          weight: { ...measurement, description: 'Kilograms' },
+          reps: { ...measurement, description: 'Reps performed, or a target such as 8-12 in routines' },
+          targetReps: { ...measurement, description: 'Planned reps carried into a workout' },
+          completed: { type: 'boolean' },
+        },
+      },
+    },
+    sets: measurement,
+    reps: measurement,
+    weight: measurement,
+  },
+};
+
+const recordSchema = {
+  type: 'object',
+  description: 'Provide name for a new record and id to update an existing one.',
+  properties: {
+    name: { type: 'string' },
+    id: { type: 'string' },
+    date: { type: 'string', description: 'Workout date, YYYY-MM-DD' },
+    status: { type: 'string', enum: ['in_progress', 'completed'] },
+    duration: { ...measurement, description: 'Workout duration in minutes' },
+    elapsedSeconds: seconds,
+    restRemainingSeconds: seconds,
+    exercises: {
+      type: 'array',
+      description: 'Ordered exercises. Supplying this field replaces the entire list.',
+      items: entrySchema,
+    },
+    category: { type: 'string' },
+    equipment: { type: 'string' },
+    muscle: { type: 'string' },
+  },
+};
+
+const collections = ['exercises', 'routines', 'workouts'];
 const tools = [
-  ...['exercises', 'routines', 'workouts'].map(kind => ({ name: `list_${kind}`, description: `List local ${kind}`, inputSchema: { type: 'object', properties: {}, additionalProperties: false } })),
-  ...['exercises', 'routines', 'workouts'].map(kind => ({ name: `save_${kind.slice(0,-1)}`, description: `Create or update a local ${kind.slice(0,-1)}. Supply id to update an existing record; omitted fields are preserved. New workouts default to today and in progress.`, inputSchema: { type: 'object', properties: { record: { type: 'object', description: 'Provide name for a new record; supply id to update.', properties: { name: { type: 'string' }, id: { type: 'string' }, date: { type: 'string', description: 'Workout date, YYYY-MM-DD' }, status: { type: 'string', enum: ['in_progress', 'completed'] }, duration: { type: ['number', 'string'], description: 'Workout duration in minutes' }, exercises: { type: 'array', description: 'Ordered exercises; replaces the full existing list when supplied.', items: { type: 'object', properties: { name: { type: 'string' }, sets: { type: ['number', 'string'] }, reps: { type: ['string', 'number'] }, weight: { type: ['number', 'string'] }, duration: { type: ['number', 'string'] }, distance: { type: ['number', 'string'] }, rest: { type: ['number', 'string'] }, note: { type: 'string' } }, required: ['name'] } }, category: { type: 'string' }, equipment: { type: 'string' }, muscle: { type: 'string' } }, additionalProperties: true } }, required: ['record'], additionalProperties: false } }))
+  ...collections.map(kind => ({
+    name: `list_${kind}`,
+    description: `List local ${kind}`,
+    inputSchema: { type: 'object', properties: {}, additionalProperties: false },
+  })),
+  ...collections.map(kind => ({
+    name: `save_${kind.slice(0, -1)}`,
+    description: `Create or update a local ${kind.slice(0, -1)}. Omitted fields are preserved. New workouts default to today and in progress.`,
+    inputSchema: {
+      type: 'object',
+      properties: { record: recordSchema },
+      required: ['record'],
+      additionalProperties: false,
+    },
+  })),
 ];
 const mapping: Record<string, string> = { save_exercise: 'exercises', save_routine: 'routines', save_workout: 'workouts' };
 for await (const line of createInterface({ input: process.stdin, crlfDelay: Infinity })) {

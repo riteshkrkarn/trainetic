@@ -1,6 +1,33 @@
 export type Exercise = { id: string; name: string; category?: string; equipment?: string; muscle?: string };
-export type ExerciseEntry = { name: string; sets?: number | string; reps?: number | string; rest?: number | string; weight?: number | string; duration?: number | string; distance?: number | string; note?: string };
+export const setTypes = ['normal', 'warmup', 'failure', 'drop'] as const;
+export type TrainingSet = {
+  type?: typeof setTypes[number];
+  weight?: number | string;
+  reps?: number | string;
+  targetReps?: number | string;
+  completed?: boolean;
+};
+
+export type ExerciseEntry = {
+  name: string;
+  setDetails?: TrainingSet[];
+  supersetWithNext?: boolean;
+  rest?: number | string;
+  duration?: number | string;
+  distance?: number | string;
+  note?: string;
+  // Summary fields used by the original app and existing MCP clients.
+  sets?: number | string;
+  reps?: number | string;
+  weight?: number | string;
+};
 export type Routine = { id: string; name: string; exercises: ExerciseEntry[] };
-export type Workout = { id: string; name: string; exercises: ExerciseEntry[]; date: string; duration?: number | string; status: 'in_progress' | 'completed' };
-export type Draft = { id?: string; name: string; exercises: ExerciseEntry[]; date?: string; duration?: number | string; status?: Workout['status'] };
+export type Workout = Routine & {
+  date: string;
+  duration?: number | string;
+  elapsedSeconds?: number;
+  restRemainingSeconds?: number;
+  status: 'in_progress' | 'completed';
+};
+export type Draft = Pick<Routine, 'name' | 'exercises'> & Partial<Workout>;
 export type AppData = { exercises: Exercise[]; routines: Routine[]; workouts: Workout[] };

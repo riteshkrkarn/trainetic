@@ -2,6 +2,7 @@
 
 import { useState } from 'react';
 import type { Draft } from '../types';
+import { startRoutine } from '../training';
 import { AppShell, type View } from './components/app-shell';
 import { SessionEditor } from './components/editor/session-editor';
 import { emptyFilters } from './components/exercises/exercise-filters';
@@ -40,7 +41,7 @@ export default function Trainetic() {
           <Routines
             routines={data.routines}
             onEdit={routine => open('routine-editor', routine)}
-            onStart={({ name, exercises }) => open('workout', { name, exercises })}
+            onStart={({ name, exercises }) => open('workout', { name, exercises: startRoutine(exercises) })}
             onDelete={id => remove('routines', id)}
           />
         );
@@ -70,6 +71,7 @@ export default function Trainetic() {
             mode={routine ? 'routine' : 'workout'}
             draft={draft}
             exercises={data.exercises}
+            workouts={data.workouts}
             onCancel={() => open(routine ? 'routines' : 'overview')}
             onSave={async session => {
               await saveSession(routine ? 'routines' : 'workouts', session);
