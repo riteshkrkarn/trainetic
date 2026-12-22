@@ -4,6 +4,7 @@ import { randomUUID } from 'node:crypto';
 import { join } from 'node:path';
 import { maxSets, withSummary } from './training.ts';
 import { setTypes, type ExerciseEntry } from './types.ts';
+import { proposalSchema } from './schemas.ts';
 import catalog from './catalog/exercises.json' with { type: 'json' };
 
 function measurement(value: unknown, label: string) {
@@ -46,7 +47,7 @@ const dataDir = process.env.TRAINETIC_DATA_DIR || join(process.cwd(), 'data');
 mkdirSync(dataDir, { recursive: true });
 const db = new DatabaseSync(join(dataDir, 'trainetic.sqlite'));
 db.exec(`PRAGMA busy_timeout=5000; PRAGMA journal_mode=WAL; CREATE TABLE IF NOT EXISTS records (kind TEXT NOT NULL, id TEXT NOT NULL, data TEXT NOT NULL, PRIMARY KEY(kind,id));`);
-const kinds = ['exercises', 'routines', 'workouts'];
+const kinds = ['exercises', 'routines', 'workouts', 'proposals'];
 const put = db.prepare('INSERT INTO records(kind,id,data) VALUES(?,?,?) ON CONFLICT(kind,id) DO UPDATE SET data=excluded.data');
 const guides = new Map(catalog.map(entry => [entry.id, entry.instructions]));
 
@@ -87,7 +88,12 @@ export function list(kind: string) {
 }
 export function save(kind: string, input: unknown) {
   if (!kinds.includes(kind) || !input || typeof input !== 'object' || Array.isArray(input)) throw new Error('Invalid record');
-  const record = input as Record<string, unknown>;
+  const record: Record<string, unknown> = kind === 'proposals' ? proposalSchema.parse(input) : { ...input };
+  const { proposalId } = record;
+  delete record.proposalId;
+  if (proposalId !== undefined && (kind !== 'routines' || record.id !== undefined || typeof proposalId !== 'string' || !proposalId)) {
+    throw new Error('A suggestion can only be saved as a new routine');
+  }
   if (record.id !== undefined && (typeof record.id !== 'string' || !record.id)) throw new Error('Invalid record id');
   const previous = typeof record.id === 'string' ? db.prepare('SELECT data FROM records WHERE kind=? AND id=?').get(kind, record.id) : null;
   if (record.id && !previous) throw new Error('Record not found');
@@ -110,6 +116,12 @@ export function save(kind: string, input: unknown) {
     if (value.exercises === undefined) value.exercises = [];
     if (!Array.isArray(value.exercises) || value.exercises.some((exercise: unknown) => !exercise || typeof exercise !== 'object' || Array.isArray(exercise) || typeof (exercise as Record<string, unknown>).name !== 'string' || !(exercise as {name: string}).name.trim())) throw new Error('Exercises must be a list of named exercises');
     value.exercises = value.exercises.map(validateEntry);
+    if (kind === 'proposals') {
+      const names = new Set(list('exercises').map(item => item.name));
+      for (const entry of value.exercises) {
+        if (!names.has(entry.name)) throw new Error(`Unknown exercise "${entry.name}". Use exact names from list_exercises.`);
+      }
+    }
   }
   if (kind === 'workouts') {
     if (value.date === undefined) value.date = new Date().toLocaleDateString('en-CA');
@@ -125,7 +137,20 @@ export function save(kind: string, input: unknown) {
   }
   value.id = record.id || randomUUID();
   value.name = name;
-  put.run(kind, value.id, JSON.stringify(value));
+  if (typeof proposalId === 'string') {
+    // A second tab must never turn the same suggestion into another routine.
+    db.exec('BEGIN IMMEDIATE');
+    try {
+      if (!remove('proposals', proposalId)) throw new Error('This suggestion was already saved or dismissed.');
+      put.run(kind, value.id, JSON.stringify(value));
+      db.exec('COMMIT');
+    } catch (error) {
+      db.exec('ROLLBACK');
+      throw error;
+    }
+  } else {
+    put.run(kind, value.id, JSON.stringify(value));
+  }
   return value;
 }
 export function remove(kind: string, id: string) {

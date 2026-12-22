@@ -42,5 +42,6 @@ export type Workout = Routine & {
   restRemainingSeconds?: number;
   status: 'in_progress' | 'completed';
 };
-export type Draft = Pick<Routine, 'name' | 'exercises'> & Partial<Workout>;
+export type Proposal = Routine & { reason?: string };
+export type Draft = Pick<Routine, 'name' | 'exercises'> & Partial<Workout> & { proposalId?: string };
 export type AppData = { exercises: Exercise[]; routines: Routine[]; workouts: Workout[] };

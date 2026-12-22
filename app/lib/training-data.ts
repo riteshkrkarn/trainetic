@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import type { AppData, Draft, Exercise } from '../../types';
 
-async function request<T>(path: string, method = 'GET', body?: unknown): Promise<T> {
+export async function request<T>(path: string, method = 'GET', body?: unknown): Promise<T> {
   const response = await fetch(`/api/${path}`, {
     method,
     headers: body ? { 'Content-Type': 'application/json' } : {},

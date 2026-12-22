@@ -21,9 +21,29 @@ Configure a stdio MCP server with `node` as the command and the absolute path to
 { "mcpServers": { "trainetic": { "command": "node", "args": ["D:/Projects/trainetic/mcp.js"] } } }
 ```
 
-The tools list and save exercises, routines and workouts in the same local database. This is a local single-user server: it has no login or remote OAuth. Only connect MCP clients you trust with your workout data. The web server listens on loopback, not the public network.
+The [MCP TypeScript SDK](https://github.com/modelcontextprotocol/typescript-sdk) server uses stdio and shares the app's SQLite database. Adjust the path to match your checkout. If you set `TRAINETIC_DATA_DIR`, use the same absolute directory for the app and the client. Restart your MCP client after installing or updating the server.
 
-`list_exercises` searches names, aliases, muscles and equipment using the optional `query` argument. It now returns 40 results by default. Set `limit` between 1 and 100 and increase `offset` to page through the library.
+Trainetic requires no subscription, API key or cloud account. It does not bundle an AI model. Your MCP client supplies the assistant and may send tool results to its provider. Only connect clients you trust to read and change your training data. This local single-user server has no login or remote OAuth.
+
+### Assistant workflows
+
+- In a client that supports MCP prompts, choose `plan_routine` and enter a request such as “Plan 30 minutes of upper body work with dumbbells at home. Skip overhead presses.” For clients with tools only, ask the assistant to use `propose_routine` for your request. Open **Routines** in Trainetic and choose **Review**. Edit and save the suggestion, go back to keep it pending, or dismiss it. Pending suggestions refresh when you open Routines or return to the window.
+- Choose `review_training` with an optional month such as `2026-12` for a read-only review. Or ask the assistant to use `training_insights` and `analyze_workout` to compare completed sessions. The prompt asks it to check dates, missing values and partial months.
+
+| MCP tools | Behavior |
+| --- | --- |
+| `list_exercises`, `get_exercise_guide` | Search names, aliases, muscles or equipment with `query`. Use an exercise `id` for its built-in guide. |
+| `list_routines`, `list_workouts` | Filter routines by name with `query` or workouts by `status`, `from` and `to` (inclusive dates). |
+| `suggest_routine` | Preview a plan without writing data. Accepts `goal`, `focus`, `equipment`, `minutes` and optional exercise names to `exclude`. |
+| `propose_routine` | Add a pending `record` with `name`, `exercises` and optional `reason`. Use exact names from the local library. |
+| `analyze_workout`, `training_insights`, `get_personal_records` | Compare a workout by `id`, compare a `month` with the prior month, or retrieve personal records. The last two accept an optional exact `exercise` name. |
+| `save_exercise`, `save_routine`, `save_workout` | Write a `record` directly, bypassing review. Use a name to create or an existing ID to update. Supplying exercises replaces the entire list. |
+
+List tools and personal records return 40 items by default. Set `limit` between 1 and 100 and pass `nextOffset` back as `offset` for more. Structured results include `items`, `total`, `offset` and `nextOffset`. The text result keeps the JSON array for older clients.
+
+## Plan a routine without an assistant
+
+Open **Routines** and choose **Suggest routine**. Choose a goal, focus, equipment and time budget. This local planner selects from a curated set of resistance exercises, prioritizing movements with completed reps in your history. It leaves weights blank. Time budgets are approximate and determine exercise and set counts. Skip a movement to rebuild the preview, or use **Review & edit** to customize the plan. Only **Save routine** adds it to your collection.
 
 ## Log a workout
 
@@ -51,6 +71,8 @@ Run `node scripts/import-exercises.mjs` to reproduce the bundled snapshot or sup
 
 Open **Progress** to explore completed workouts by month or exercise. Select a chart metric, a month or a training day to drill down. Calendar entries and personal records open the original workout.
 
+**Training insights** compares logged totals for the selected month with the preceding calendar month. An ongoing month only includes what you have logged so far. In **History**, choose **Analyze** on a completed session to compare each movement with its most recent earlier session with recorded reps, time or distance. Repeated entries for one exercise are combined. For sessions on the same date, creation order breaks ties.
+
 - Working sets exclude warm-ups and unchecked sets. Each primary muscle gets one count per working set. Multi-muscle exercises can contribute to several groups.
 - Volume uses kilograms multiplied by performed reps. Rep ranges are targets and contribute no volume. The heaviest set requires a positive rep count.
 - Duration uses session minutes for all exercises and exercise-level minutes when filtered. Distance is measured in kilometres.
@@ -63,5 +85,5 @@ Open **Progress** to explore completed workouts by month or exercise. Select a c
 ## Checks
 
 - `npm run typecheck` runs strict TypeScript checks.
-- `npm test` builds Next.js and checks workout calculations, catalog upgrades, storage, HTTP and MCP behavior.
+- `npm test` builds Next.js and checks workout calculations, planning, catalog upgrades, storage, HTTP and MCP behavior. A real stdio test client verifies the reference answers in [coach-evaluation.xml](test/coach-evaluation.xml) against isolated fixtures.
 - `npm run test:ui` builds Next.js and runs Playwright in headless Google Chrome at desktop and mobile sizes. It requires Chrome installed locally and port 31861 available. The tests use a separate SQLite database under `.next`.

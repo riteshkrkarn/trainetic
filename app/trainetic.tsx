@@ -41,6 +41,8 @@ export default function Trainetic() {
       case 'routines':
         return (
           <Routines
+            exercises={data.exercises}
+            workouts={data.workouts}
             routines={data.routines}
             onEdit={routine => open('routine-editor', routine)}
             onStart={({ name, exercises }) => open('workout', { name, exercises: startRoutine(exercises) })}

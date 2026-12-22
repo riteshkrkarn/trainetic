@@ -6,6 +6,8 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { once } from 'node:events';
 import { DatabaseSync } from 'node:sqlite';
+import { Client } from '@modelcontextprotocol/client';
+import { StdioClientTransport } from '@modelcontextprotocol/client/stdio';
 
 test('web API and MCP share persisted workout data', async () => {
   const dir = await mkdtemp(join(tmpdir(), 'trainetic-test-'));
@@ -21,6 +23,7 @@ test('web API and MCP share persisted workout data', async () => {
   legacy.close();
   const port = 31357;
   const env = { ...process.env, TRAINETIC_DATA_DIR: dir, PORT: String(port) };
+  const mcp = new Client({ name: 'trainetic-test', version: '1.0' });
   const web = spawn(process.execPath, ['node_modules/next/dist/bin/next', 'start', '-H', '127.0.0.1', '-p', String(port)], { env, stdio: ['ignore','pipe','pipe'] });
   try {
     const base = `http://127.0.0.1:${port}`;
@@ -60,35 +63,32 @@ test('web API and MCP share persisted workout data', async () => {
         { name: 'Push-up', setDetails: [{ type: 'failure', reps: 20, completed: true }] },
       ],
     };
-    const mcp = spawn(process.execPath, ['mcp.js'], { env, stdio: ['pipe','pipe','pipe'] });
-    mcp.stdin.end([
-      {jsonrpc:'2.0',id:1,method:'tools/call',params:{name:'list_workouts',arguments:{}}},
-      {jsonrpc:'2.0',id:2,method:'tools/call',params:{name:'save_workout',arguments:{record:{id:saved.id,name:'Renamed session'}}}},
-      {jsonrpc:'2.0',id:3,method:'tools/call',params:{name:'save_workout',arguments:{record:{id:saved.id,exercises:'invalid'}}}},
-      {jsonrpc:'2.0',id:4,method:'tools/call',params:{name:'save_workout',arguments:{record:paired}}},
-      {jsonrpc:'2.0',id:5,method:'tools/call',params:{name:'save_workout',arguments:{record:{name:'Invalid',exercises:[{name:'Row',setDetails:[{weight:-2}]}]}}}},
-      {jsonrpc:'2.0',id:6,method:'tools/list'},
-      {jsonrpc:'2.0',id:7,method:'tools/call',params:{name:'list_exercises',arguments:{query:'barbell squat',limit:1}}},
-      {jsonrpc:'2.0',id:8,method:'tools/call',params:{name:'list_exercises',arguments:{}}}
-    ].map(JSON.stringify).join('\n')+'\n');
-    let output = ''; for await (const chunk of mcp.stdout) output += chunk;
-    const [message, updated, invalid, created, badSet, schema, search, page] = output.trim().split('\n').map(JSON.parse);
-    assert.deepEqual(JSON.parse(search.result.content[0].text).map(e => e.id), ['legacy-squat']);
-    assert.equal(JSON.parse(page.result.content[0].text).length, 40);
+    await mcp.connect(new StdioClientTransport({ command: process.execPath, args: ['mcp.js'], env }));
+    const call = (name, args = {}) => mcp.callTool({ name, arguments: args });
+    const message = await call('list_workouts');
+    const updated = await call('save_workout', { record: { id: saved.id, name: 'Renamed session' } });
+    const invalid = await call('save_workout', { record: { id: saved.id, exercises: 'invalid' } });
+    const created = await call('save_workout', { record: paired });
+    const badSet = await call('save_workout', { record: { name: 'Invalid', exercises: [{ name: 'Row', setDetails: [{ weight: -2 }] }] } });
+    const schema = await mcp.listTools();
+    const search = await call('list_exercises', { query: 'barbell squat', limit: 1 });
+    const page = await call('list_exercises');
+    assert.deepEqual(JSON.parse(search.content[0].text).map(e => e.id), ['legacy-squat']);
+    assert.equal(JSON.parse(page.content[0].text).length, 40);
     assert.equal((await (await fetch(`${base}/api/exercises`)).json()).length, exercises.length);
-    assert.equal(JSON.parse(message.result.content[0].text)[0].id, saved.id);
-    const updatedWorkout = JSON.parse(updated.result.content[0].text);
+    assert.equal(JSON.parse(message.content[0].text)[0].id, saved.id);
+    const updatedWorkout = JSON.parse(updated.content[0].text);
     assert.equal(updatedWorkout.name, 'Renamed session');
     assert.deepEqual(updatedWorkout.exercises, workout.exercises);
     assert.equal(updatedWorkout.status, 'completed');
-    assert.equal(invalid.result.isError, true);
-    assert.equal(badSet.result.isError, true);
-    const saveTool = schema.result.tools.find(tool => tool.name === 'save_workout');
+    assert.equal(invalid.isError, true);
+    assert.equal(badSet.isError, true);
+    const saveTool = schema.tools.find(tool => tool.name === 'save_workout');
     const entry = saveTool.inputSchema.properties.record.properties.exercises.items;
     assert.ok(entry.properties.setDetails.items.properties.type.enum.includes('drop'));
     const persisted = await (await fetch(`${base}/api/workouts`)).json();
     assert.deepEqual(persisted.find(item => item.id === saved.id), updatedWorkout);
-    const fromMcp = JSON.parse(created.result.content[0].text);
+    const fromMcp = JSON.parse(created.content[0].text);
     assert.deepEqual(persisted.find(item => item.id === fromMcp.id), fromMcp);
     assert.equal(fromMcp.elapsedSeconds, 79);
     assert.equal(fromMcp.restRemainingSeconds, 25);
@@ -96,6 +96,56 @@ test('web API and MCP share persisted workout data', async () => {
     assert.deepEqual(fromMcp.exercises[0].setDetails, paired.exercises[0].setDetails);
     assert.equal(fromMcp.exercises[0].sets, 2);
     assert.equal(fromMcp.exercises[0].weight, undefined);
+
+    assert.equal(schema.tools.length, 12);
+    assert.equal(schema.tools.find(t => t.name === 'training_insights').annotations.readOnlyHint, true);
+    assert.equal(schema.tools.find(t => t.name === 'propose_routine').annotations.readOnlyHint, false);
+    assert.equal(page.structuredContent.nextOffset, 40);
+    assert.equal(page.structuredContent.total, exercises.length);
+    assert.deepEqual((await call('get_exercise_guide', { id: 'legacy-squat' })).structuredContent.instructions, guide.instructions);
+    assert.equal((await call('get_exercise_guide', { id: 'custom' })).isError, true);
+    assert.deepEqual((await mcp.listPrompts()).prompts.map(p => p.name).sort(), ['plan_routine', 'review_training']);
+    const plan = await mcp.getPrompt({ name: 'plan_routine', arguments: { request: '15 min at home' } });
+    assert.match(plan.messages[0].content.text, /15 min at home[\s\S]*propose_routine/);
+    const review = await mcp.getPrompt({ name: 'review_training', arguments: { month: '2026-12' } });
+    assert.match(review.messages[0].content.text, /2026-12[\s\S]*read-only/);
+    const preview = (await call('suggest_routine', { equipment: 'bodyweight', minutes: 15 })).structuredContent;
+    assert.equal(preview.record.exercises.length, 3);
+    assert.equal((await call('suggest_routine', { minutes: 1 })).isError, true);
+    const pending = async () => (await fetch(base + '/api/proposals')).json();
+    assert.deepEqual(await pending(), []);
+    assert.equal((await call('propose_routine', { record: { name: 'Unknown', exercises: [{ name: 'Nonexistent' }] } })).isError, true);
+    const proposed = await call('propose_routine', { record: { ...preview.record, reason: 'Short session' } });
+    assert.equal(proposed.structuredContent.status, 'pending_review');
+    assert.equal((await pending())[0].reason, 'Short session');
+    assert.equal((await call('list_routines')).structuredContent.total, 1);
+    const accept = name => fetch(base + '/api/routines', {
+      method: 'POST', body: JSON.stringify({ ...preview.record, name, proposalId: proposed.structuredContent.id }),
+    });
+    assert.equal((await accept('')).status, 400);
+    assert.equal((await pending()).length, 1);
+    const attempts = await Promise.all([accept('My short plan'), accept('My short plan')]);
+    assert.deepEqual(attempts.map(response => response.status).sort(), [200, 400]);
+    assert.deepEqual(await pending(), []);
+    const after = (await call('list_routines')).structuredContent;
+    assert.equal(after.total, 2);
+    assert.equal(after.items[0].name, 'My short plan');
+    assert.equal(after.items[0].proposalId, undefined);
+
+    const analysis = await call('analyze_workout', { id: saved.id });
+    assert.equal(analysis.structuredContent.totals.volume, 1040);
+    assert.equal((await call('analyze_workout', { id: fromMcp.id })).isError, true);
+    const month = (await call('training_insights', { month: '2026-12' })).structuredContent;
+    assert.equal(month.current.volume, 1040);
+    assert.equal(month.current.sets, 3);
+    assert.equal(month.days, 1);
+    assert.equal((await call('training_insights', { month: '2026-13' })).isError, true);
+    const completedOnly = await call('list_workouts', { from: '2026-12-08', to: '2026-12-08', status: 'completed' });
+    assert.deepEqual(completedOnly.structuredContent.items.map(item => item.id), [saved.id]);
+    const prs = (await call('get_personal_records', { exercise: 'squat' })).structuredContent.items;
+    assert.equal(prs[0].best.find(item => item.metric === 'volume').value, 1040);
+    assert.equal(prs[0].best.find(item => item.metric === 'weight').workoutId, saved.id);
+    assert.equal(prs[0].best.find(item => item.metric === 'reps').value, 10);
     for (const fields of [
       { elapsedSeconds: -1 },
       { restRemainingSeconds: 0.5 },
@@ -117,6 +167,7 @@ test('web API and MCP share persisted workout data', async () => {
     assert.equal(completed.status, 'completed');
     assert.equal((await fetch(`${base}/api/workouts`, { headers:{ origin:'http://evil.example' } })).status, 400);
   } finally {
+    await mcp.close();
     if (web.exitCode === null) {
       const exited = once(web, 'exit');
       if (process.platform === 'win32') { try { execFileSync('taskkill', ['/pid', String(web.pid), '/T', '/F'], { stdio:'ignore' }); } catch {} }

@@ -156,6 +156,7 @@ test('explore training trends, records, muscle groups and calendar workouts', as
   await expect(page.getByRole('heading', { name: 'January 2030' })).toBeVisible();
   await page.getByLabel('Filter progress by exercise').selectOption({ label: name });
   await expect(page.getByRole('button', { name: 'January 2030, 600 kg' })).toBeVisible();
+  await expect(page.getByRole('region', { name: 'Training insights' })).toContainText('600 kg lifted, compared with 100 in December 2029');
   await page.getByRole('button', { name: /Working sets/ }).click();
   await expect(page.getByRole('button', { name: 'January 2030, 3 sets' })).toBeVisible();
   const records = page.getByRole('region', { name: 'Personal records' });
@@ -171,6 +172,64 @@ test('explore training trends, records, muscle groups and calendar workouts', as
   await page.getByRole('button', { name: /2030-01-10/ }).click();
   await page.getByRole('button', { name: workout }).click();
   await expect(page.getByLabel('Workout name')).toHaveValue(workout);
+  await navigate(page, 'History');
+  await page.getByRole('listitem').filter({ hasText: workout }).getByRole('button', { name: 'Analyze' }).click();
+  const analysis = page.getByRole('dialog', { name: 'Workout analysis' });
+  await expect(analysis).toContainText('+500 kg lifted');
+  await expect(analysis).toContainText('3 sets · 24 reps · 600 kg lifted');
+  await checkWidth(page);
+  await page.keyboard.press('Escape');
+  await expect(analysis).toBeHidden();
+});
+
+test('preview a local plan, skip a movement and edit before saving', async ({ page, request }, info) => {
+  const name = 'Home legs ' + info.project.name;
+  const before = await (await request.get('/api/routines')).json();
+  await navigate(page, 'Routines');
+  await page.getByRole('button', { name: 'Suggest routine' }).click();
+  const planner = page.getByRole('dialog', { name: 'Suggest a routine' });
+  await planner.getByLabel('Equipment').selectOption('bodyweight');
+  await planner.getByLabel('Goal').selectOption('muscle');
+  await planner.getByLabel('Focus').selectOption('lower');
+  await planner.getByRole('button', { name: '15', exact: true }).click();
+  await expect(planner.getByRole('listitem')).toHaveCount(3);
+  await planner.getByRole('button', { name: 'Skip Bodyweight Squat' }).click();
+  await expect(planner.getByText('Bodyweight Squat')).toHaveCount(0);
+  await planner.getByRole('button', { name: 'Reset skips' }).click();
+  await expect(planner.getByText('Bodyweight Squat')).toBeVisible();
+  await checkWidth(page);
+  await planner.getByRole('button', { name: 'Review & edit' }).click();
+  await expect(page.getByRole('article')).toHaveCount(3);
+  await expect(page.getByLabel('Set 1 rep target').first()).toHaveValue('8-12');
+  expect(await (await request.get('/api/routines')).json()).toEqual(before);
+  await page.getByLabel('Routine name').fill(name);
+  await page.getByRole('button', { name: 'Save routine' }).click();
+  await expect(page.getByRole('listitem').filter({ hasText: name })).toContainText('3 exercises');
+});
+
+test('review, cancel, accept or dismiss assistant suggestions', async ({ page, request }, info) => {
+  const name = 'Assistant day ' + info.project.name;
+  const proposal = { name, reason: 'Time for a short session', exercises: [{ name: 'Push-up', sets: 2, reps: 8 }] };
+  expect((await request.post('/api/proposals', { data: proposal })).ok()).toBeTruthy();
+  await navigate(page, 'Routines');
+  const suggestions = page.getByRole('region', { name: 'Assistant suggestions' });
+  const review = suggestions.getByRole('button', { name: 'Review' });
+  await expect(suggestions).toContainText(proposal.reason);
+  await checkWidth(page);
+  await review.click();
+  await expect(page.getByLabel('Routine name')).toHaveValue(name);
+  await page.getByRole('button', { name: 'Back', exact: true }).click();
+  await review.click();
+  await page.getByLabel('Routine name').fill(name + ' edited');
+  await page.getByRole('button', { name: 'Save routine' }).click();
+  await expect(page.getByRole('listitem').filter({ hasText: name + ' edited' })).toContainText('1 exercise');
+  expect(await (await request.get('/api/proposals')).json()).toEqual([]);
+  expect((await request.post('/api/proposals', { data: proposal })).ok()).toBeTruthy();
+  await page.evaluate(() => window.dispatchEvent(new Event('focus')));
+  page.once('dialog', dialog => dialog.accept());
+  await suggestions.getByRole('button', { name: 'Dismiss ' + name }).click();
+  await expect(suggestions).toBeHidden();
+  expect(await (await request.get('/api/proposals')).json()).toEqual([]);
 });
 
 test('reorder a superset, time a round, pause, and restore its order', async ({ page }, info) => {

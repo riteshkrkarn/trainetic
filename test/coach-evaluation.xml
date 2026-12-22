@@ -1,0 +1,44 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Use the isolated workout fixture in coach.test.js. All questions are read-only. -->
+<evaluation>
+  <qa_pair>
+    <question>Find the completed workout called now. How much squat volume in kg did I log across both entries, excluding warm-ups and unchecked sets?</question>
+    <answer>960</answer>
+  </qa_pair>
+  <qa_pair>
+    <question>For the same workout now, how many more kilograms did I lift on Squat than in my preceding measured squat session?</question>
+    <answer>760</answer>
+  </qa_pair>
+  <qa_pair>
+    <question>In now, how many completed working sets have no numeric performed rep count?</question>
+    <answer>1</answer>
+  </qa_pair>
+  <qa_pair>
+    <question>Comparing my completed walks in February and January 2025, how much farther did I walk in February, in km?</question>
+    <answer>1</answer>
+  </qa_pair>
+  <qa_pair>
+    <question>How many completed sessions did I record per active training day in February 2025?</question>
+    <answer>4</answer>
+  </qa_pair>
+  <qa_pair>
+    <question>How much of my February 2025 session time in minutes is left after subtracting time logged specifically on Walking?</question>
+    <answer>5</answer>
+  </qa_pair>
+  <qa_pair>
+    <question>What is the name of the workout where I set my highest single-set squat rep count?</question>
+    <answer>later</answer>
+  </qa_pair>
+  <qa_pair>
+    <question>What is my heaviest squat in kg from a completed working set with positive reps?</question>
+    <answer>70</answer>
+  </qa_pair>
+  <qa_pair>
+    <question>Which exercise holds my all-time distance record, and how many kilometres did I cover? Give the name followed by the number.</question>
+    <answer>Walking 2.5</answer>
+  </qa_pair>
+  <qa_pair>
+    <question>For a 15-minute full body bodyweight strength preview, how many sets are planned across all exercises combined?</question>
+    <answer>6</answer>
+  </qa_pair>
+</evaluation>

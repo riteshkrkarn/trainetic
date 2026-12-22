@@ -1,7 +1,8 @@
 import { useMemo, useState } from 'react';
 import { ArrowUpRight, ChartNoAxesCombined, Trophy } from 'lucide-react';
 import type { Exercise, Workout } from '../../../types';
-import { dayKey, formatValue, progressFor, recordMetrics, type ProgressData, type RecordMetric } from '../../lib/progress';
+import { dayKey, formatValue, monthLabel, progressFor, recordMetrics, type ProgressData, type RecordMetric } from '../../lib/progress';
+import { trainingInsights } from '../../lib/insights';
 import { dateLabel } from '../records';
 import { controlStyles, EmptyState, PageHeading } from '../ui';
 import { TrainingCalendar } from './training-calendar';
@@ -76,6 +77,15 @@ export function Progress({ exercises, workouts, onWorkout }: ProgressProps) {
               {data.exercises.map(([key, label]) => <option key={key} value={key}>{label}</option>)}
             </select>
           </label>
+          <section aria-label="Training insights" className="col-span-full flex flex-wrap items-center gap-x-6 gap-y-2 rounded-r-lg border-l-4 border-accent bg-cobalt-light px-4 py-3">
+            <div>
+              <h2 className="font-display text-xl leading-tight font-bold text-cobalt-dark">Training insights</h2>
+              <span className="text-xs text-muted">{monthLabel(month)}{month === dayKey(new Date()).slice(0, 7) && ' so far'}</span>
+            </div>
+            <p className="flex-1 basis-64 text-[13px] leading-relaxed" aria-live="polite">
+              {trainingInsights(data).observations.join(' ')}
+            </p>
+          </section>
           <Trends data={data} filtered={!!selected} onMonth={setMonth} />
           <TrainingCalendar data={data} onMonth={setMonth} day={day} onDay={setDay} onWorkout={onWorkout} />
           <PersonalRecords records={data.records} onWorkout={onWorkout} />
