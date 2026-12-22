@@ -1,5 +1,5 @@
 import { useRef, type ReactNode } from 'react';
-import { Activity, CalendarDays, Home, Library, ListChecks, Menu, X } from 'lucide-react';
+import { Activity, CalendarDays, ChartNoAxesCombined, Home, Library, ListChecks, Menu, X } from 'lucide-react';
 import { Button } from './ui';
 
 const views = [
@@ -7,6 +7,7 @@ const views = [
   ['workout', 'Log workout', Activity],
   ['routines', 'Routines', ListChecks],
   ['history', 'History', CalendarDays],
+  ['progress', 'Progress', ChartNoAxesCombined],
   ['exercises', 'Exercises', Library],
 ] as const;
 

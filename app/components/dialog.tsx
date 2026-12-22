@@ -26,7 +26,10 @@ export function Dialog({ title, description, closeLabel, compact, onClose, child
     <dialog
       ref={ref}
       aria-labelledby={titleId}
-      onCancel={onClose}
+      onCancel={event => {
+        event.stopPropagation();
+        onClose();
+      }}
       onClick={event => {
         if (event.target === event.currentTarget) onClose();
       }}

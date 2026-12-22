@@ -38,9 +38,9 @@ test('build a routine, filter and select exercises, then resume and finish a wor
   await picker.getByLabel('Activity type').selectOption({ label: 'Cardio' });
   await expect(picker.getByText(/No matching exercises/)).toBeVisible();
   await picker.getByLabel('Activity type').selectOption({ label: 'Strength' });
-  await picker.getByRole('button', { name: /Bench press/ }).click();
+  await picker.getByRole('button', { name: /^Bench press Chest/ }).click();
   await picker.getByLabel('Equipment').selectOption({ label: 'Bodyweight' });
-  await picker.getByRole('button', { name: /Push-up/ }).click();
+  await picker.getByRole('button', { name: /^Push-up Chest/ }).click();
   await expect(picker.getByText('2 selected')).toBeVisible();
   await checkWidth(page);
   await button('Add exercises').click();
@@ -116,6 +116,63 @@ test('create and find a custom exercise in the library', async ({ page }, info) 
   await checkWidth(page);
 });
 
+test('open a guide from the catalog and keep selections in the nested picker', async ({ page }) => {
+  await navigate(page, 'Exercises');
+  await page.getByLabel('Search exercises').fill('barbell squat');
+  await page.getByRole('button', { name: /^Squat Legs/ }).click();
+  const guide = page.getByRole('dialog', { name: 'Squat' });
+  await expect(guide.getByRole('listitem').first()).toBeVisible();
+  await expect(guide.getByText('Quadriceps', { exact: true })).toBeVisible();
+  await checkWidth(page);
+  await page.keyboard.press('Escape');
+  await navigate(page, 'Log workout');
+  await page.getByRole('button', { name: 'Add exercise', exact: true }).click();
+  const picker = page.getByRole('dialog', { name: 'Find your movement' });
+  await picker.getByRole('button', { name: /^Squat Legs/ }).click();
+  await picker.getByRole('button', { name: 'Guide for Squat', exact: true }).click();
+  await expect(guide.getByRole('listitem').first()).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(picker.getByText('1 selected')).toBeVisible();
+  await picker.getByRole('button', { name: /Show more/ }).click();
+  await expect(picker.getByRole('listitem')).toHaveCount(48);
+  await picker.getByRole('button', { name: 'Add exercises' }).click();
+  await expect(page.getByRole('article', { name: 'Squat' })).toBeVisible();
+});
+
+test('explore training trends, records, muscle groups and calendar workouts', async ({ page, request }, info) => {
+  const name = 'Test press ' + info.project.name;
+  const workout = 'Record session ' + info.project.name;
+  await request.post('/api/workouts', { data: {
+    name: 'Earlier session', date: '2029-12-31', status: 'completed',
+    exercises: [{ name, sets: 1, reps: 5, weight: 20 }],
+  } });
+  const response = await request.post('/api/workouts', { data: {
+    name: workout, date: '2030-01-10', status: 'completed', duration: 45,
+    exercises: [{ name, sets: 3, reps: '6, 8, 10', weight: 25 }, { name: 'Squat', sets: 2, reps: 8, weight: 30 }],
+  } });
+  expect(response.ok()).toBeTruthy();
+  await page.reload({ waitUntil: 'domcontentloaded' });
+  await page.getByRole('button', { name: 'View progress' }).click();
+  await expect(page.getByRole('heading', { name: 'January 2030' })).toBeVisible();
+  await page.getByLabel('Filter progress by exercise').selectOption({ label: name });
+  await expect(page.getByRole('button', { name: 'January 2030, 600 kg' })).toBeVisible();
+  await page.getByRole('button', { name: /Working sets/ }).click();
+  await expect(page.getByRole('button', { name: 'January 2030, 3 sets' })).toBeVisible();
+  const records = page.getByRole('region', { name: 'Personal records' });
+  await expect(records).toContainText('25 kg');
+  await expect(records).toContainText('10 reps');
+  await expect(records).toContainText('600 kg');
+  await checkWidth(page);
+  await page.getByRole('button', { name: 'Previous month' }).click();
+  await expect(page.getByRole('heading', { name: 'December 2029' })).toBeVisible();
+  await page.getByRole('button', { name: 'Next month' }).click();
+  await page.getByLabel('Filter progress by exercise').selectOption({ label: 'Squat' });
+  await expect(page.getByRole('button', { name: /Quadriceps/ })).toBeVisible();
+  await page.getByRole('button', { name: /2030-01-10/ }).click();
+  await page.getByRole('button', { name: workout }).click();
+  await expect(page.getByLabel('Workout name')).toHaveValue(workout);
+});
+
 test('reorder a superset, time a round, pause, and restore its order', async ({ page }, info) => {
   const name = `Paired sets ${info.project.name}`;
   const button = (name: string) => page.getByRole('button', { name, exact: true });
@@ -126,7 +183,7 @@ test('reorder a superset, time a round, pause, and restore its order', async ({ 
   await button('Add exercise').click();
   const picker = page.getByRole('dialog');
   for (const exercise of ['Squat', 'Deadlift', 'Running']) {
-    await picker.getByRole('button', { name: new RegExp('^' + exercise) }).click();
+    await picker.getByRole('button', { name: new RegExp('^' + exercise + ' (Legs|Back|Cardio)') }).click();
   }
   await button('Add exercises').click();
   await button('Move Running up').click();

@@ -23,6 +23,8 @@ Configure a stdio MCP server with `node` as the command and the absolute path to
 
 The tools list and save exercises, routines and workouts in the same local database. This is a local single-user server: it has no login or remote OAuth. Only connect MCP clients you trust with your workout data. The web server listens on loopback, not the public network.
 
+`list_exercises` searches names, aliases, muscles and equipment using the optional `query` argument. It now returns 40 results by default. Set `limit` between 1 and 100 and increase `offset` to page through the library.
+
 ## Log a workout
 
 Build a routine or start an empty workout. Add exercises, set the weight in kilograms and enter reps for each set. Use the set number to choose normal, warm-up, failure or drop. Routine rep targets appear as hints in a workout. Check off the sets you actually perform. Only checked sets are offered for copying in a later workout.
@@ -37,7 +39,22 @@ Build a routine or start an empty workout. Add exercises, set the weight in kilo
 
 The web API and MCP accept ordered `setDetails` arrays on each exercise. Each set supports `type` (`normal`, `warmup`, `failure`, `drop`), `weight`, `reps`, `targetReps` and `completed`. Set `supersetWithNext` to true to link adjacent exercises. Workouts can carry `elapsedSeconds` and `restRemainingSeconds`. Older `sets`, `weight` and `reps` summaries remain readable. When both formats are present, `setDetails` takes priority.
 
-The starter library uses no third-party exercise images. The overview photograph was generated for this project. Accounts, synchronization and cloud deployment remain future work.
+## Exercise library
+
+Choose an exercise in the library or use the information button in the picker to open a guide. The 896 built-in guides include instructions and highlighted muscle groups. The first 12 also have original AI-generated illustrations. Custom exercises remain separate. Opening an existing database adds the catalog once, retaining existing exercise IDs and giving custom entries priority over conflicting imports.
+
+The catalog adapts 895 entries from the public-domain JSON in [Free Exercise DB](https://github.com/yuhonas/free-exercise-db#license--attribution) at [revision a304abf](https://github.com/yuhonas/free-exercise-db/tree/a304abf2afcf2d2e89db658431f2a1ae52b5ebf1) and adds a yoga guide. The import excludes entries without instructions, calorie estimates and third-party images. The project includes its own illustration sheet and schematic muscle charts. The guides are general references and have not been individually reviewed by a trainer.
+
+Run `node scripts/import-exercises.mjs` to reproduce the bundled snapshot or supply the path to the pinned JSON as an argument. Running the app needs no external exercise API.
+
+## Progress
+
+Open **Progress** to explore completed workouts by month or exercise. Select a chart metric, a month or a training day to drill down. Calendar entries and personal records open the original workout.
+
+- Working sets exclude warm-ups and unchecked sets. Each primary muscle gets one count per working set. Multi-muscle exercises can contribute to several groups.
+- Volume uses kilograms multiplied by performed reps. Rep ranges are targets and contribute no volume. The heaviest set requires a positive rep count.
+- Duration uses session minutes for all exercises and exercise-level minutes when filtered. Distance is measured in kilometres.
+- Personal records span all completed workouts, regardless of the selected month. They recalculate from the saved data after edits or deletions.
 
 ## Frontend
 
@@ -46,5 +63,5 @@ The starter library uses no third-party exercise images. The overview photograph
 ## Checks
 
 - `npm run typecheck` runs strict TypeScript checks.
-- `npm test` builds Next.js and checks storage, HTTP and MCP behavior.
+- `npm test` builds Next.js and checks workout calculations, catalog upgrades, storage, HTTP and MCP behavior.
 - `npm run test:ui` builds Next.js and runs Playwright in headless Google Chrome at desktop and mobile sizes. It requires Chrome installed locally and port 31861 available. The tests use a separate SQLite database under `.next`.

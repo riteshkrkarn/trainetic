@@ -1,4 +1,17 @@
-export type Exercise = { id: string; name: string; category?: string; equipment?: string; muscle?: string };
+export type Exercise = {
+  id: string;
+  name: string;
+  category?: string;
+  equipment?: string;
+  muscle?: string;
+  catalogId?: string;
+  alias?: string;
+  primary?: string[];
+  secondary?: string[];
+  level?: string;
+  discipline?: string;
+  illustration?: number;
+};
 export const setTypes = ['normal', 'warmup', 'failure', 'drop'] as const;
 export type TrainingSet = {
   type?: typeof setTypes[number];

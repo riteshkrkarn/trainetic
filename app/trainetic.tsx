@@ -9,6 +9,7 @@ import { emptyFilters } from './components/exercises/exercise-filters';
 import { ExerciseLibrary } from './components/exercises/exercise-library';
 import { History } from './components/history';
 import { Overview } from './components/overview';
+import { Progress } from './components/progress/progress';
 import { Routines } from './components/routines';
 import { ErrorMessage } from './components/ui';
 import { useTrainingData } from './lib/training-data';
@@ -33,6 +34,7 @@ export default function Trainetic() {
             routineCount={data.routines.length}
             onWorkout={workout => open('workout', workout)}
             onHistory={() => open('history')}
+            onProgress={() => open('progress')}
             onCreateRoutine={() => open('routine-editor')}
           />
         );
@@ -53,6 +55,8 @@ export default function Trainetic() {
             onDelete={id => remove('workouts', id)}
           />
         );
+      case 'progress':
+        return <Progress workouts={data.workouts} exercises={data.exercises} onWorkout={workout => open('workout', workout)} />;
       case 'exercises':
         return (
           <ExerciseLibrary

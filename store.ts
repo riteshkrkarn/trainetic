@@ -4,6 +4,7 @@ import { randomUUID } from 'node:crypto';
 import { join } from 'node:path';
 import { maxSets, withSummary } from './training.ts';
 import { setTypes, type ExerciseEntry } from './types.ts';
+import catalog from './catalog/exercises.json' with { type: 'json' };
 
 function measurement(value: unknown, label: string) {
   if (value === undefined || value === '') return;
@@ -44,26 +45,45 @@ function validateEntry(entry: ExerciseEntry, index: number, entries: ExerciseEnt
 const dataDir = process.env.TRAINETIC_DATA_DIR || join(process.cwd(), 'data');
 mkdirSync(dataDir, { recursive: true });
 const db = new DatabaseSync(join(dataDir, 'trainetic.sqlite'));
-db.exec(`PRAGMA journal_mode=WAL; CREATE TABLE IF NOT EXISTS records (kind TEXT NOT NULL, id TEXT NOT NULL, data TEXT NOT NULL, PRIMARY KEY(kind,id));`);
+db.exec(`PRAGMA busy_timeout=5000; PRAGMA journal_mode=WAL; CREATE TABLE IF NOT EXISTS records (kind TEXT NOT NULL, id TEXT NOT NULL, data TEXT NOT NULL, PRIMARY KEY(kind,id));`);
 const kinds = ['exercises', 'routines', 'workouts'];
-const initial = [
-  ['Squat', 'Strength', 'Barbell', 'Legs'], ['Bench press', 'Strength', 'Barbell', 'Chest'],
-  ['Deadlift', 'Strength', 'Barbell', 'Back'], ['Dumbbell row', 'Strength', 'Dumbbell', 'Back'],
-  ['Overhead press', 'Strength', 'Dumbbell', 'Shoulders'], ['Push-up', 'Strength', 'Bodyweight', 'Chest'],
-  ['Running', 'Cardio', 'None', 'Cardio'], ['Cycling', 'Cardio', 'Bike', 'Cardio'],
-  ['Walking', 'Cardio', 'None', 'Cardio'], ['Swimming', 'Cardio', 'None', 'Cardio'],
-  ['Yoga', 'Mobility', 'None', 'Full body'], ['Stretching', 'Mobility', 'None', 'Full body']
-];
 const put = db.prepare('INSERT INTO records(kind,id,data) VALUES(?,?,?) ON CONFLICT(kind,id) DO UPDATE SET data=excluded.data');
-if (!db.prepare("SELECT count(*) AS count FROM records WHERE kind='exercises'").get()?.count) {
-  for (const [name, category, equipment, muscle] of initial) {
-    const value = { id: randomUUID(), name, category, equipment, muscle };
-    put.run('exercises', value.id, JSON.stringify(value));
+const guides = new Map(catalog.map(entry => [entry.id, entry.instructions]));
+
+// The web server and the MCP process can open the same database simultaneously.
+db.exec('BEGIN IMMEDIATE');
+try {
+  if (db.prepare('PRAGMA user_version').get()?.user_version === 0) {
+    const existing = new Map(list('exercises').map(exercise => [exercise.name.trim().toLowerCase(), exercise]));
+    // list() uses newest row first. Insert in reverse so starters lead the catalog.
+    for (const { id, instructions, ...metadata } of [...catalog].reverse()) {
+      const old = existing.get(metadata.name.toLowerCase());
+      if (old && (old.equipment !== metadata.equipment || old.muscle !== metadata.muscle || old.category !== metadata.category)) continue;
+      const entry = { ...metadata, ...old, id: old?.id ?? 'catalog-' + id, catalogId: id };
+      put.run('exercises', entry.id, JSON.stringify(entry));
+    }
+    db.exec('PRAGMA user_version = 1');
   }
+  db.exec('COMMIT');
+} catch (error) {
+  db.exec('ROLLBACK');
+  throw error;
+}
+
+export function exerciseGuide(id: string) {
+  const row = db.prepare("SELECT data FROM records WHERE kind='exercises' AND id=?").get(id);
+  if (!row) return null;
+  const { catalogId } = JSON.parse(row.data as string);
+  return guides.get(catalogId) ?? null;
 }
 export function list(kind: string) {
   if (!kinds.includes(kind)) throw new Error('Unknown collection');
-  return db.prepare('SELECT data FROM records WHERE kind=? ORDER BY rowid DESC').all(kind).map(row => JSON.parse(row.data as string));
+  const records = db.prepare('SELECT data FROM records WHERE kind=? ORDER BY rowid DESC').all(kind).map(row => JSON.parse(row.data as string));
+  if (kind === 'exercises') {
+    const order = (item: { catalogId?: string; illustration?: number }) => item.catalogId ? item.illustration ?? 12 : -1;
+    records.sort((a, b) => order(a) - order(b));
+  }
+  return records;
 }
 export function save(kind: string, input: unknown) {
   if (!kinds.includes(kind) || !input || typeof input !== 'object' || Array.isArray(input)) throw new Error('Invalid record');
@@ -74,6 +94,18 @@ export function save(kind: string, input: unknown) {
   const value = { ...(previous ? JSON.parse(previous.data as string) : {}), ...record };
   const name = typeof value.name === 'string' ? value.name.trim() : '';
   if (!name || name.length > 120) throw new Error('Name is required (maximum 120 characters)');
+  if (kind === 'exercises') {
+    // Guide metadata belongs to the bundled catalog, never to client input.
+    const original = previous ? JSON.parse(previous.data as string) : {};
+    for (const field of ['catalogId', 'alias', 'primary', 'secondary', 'level', 'discipline', 'illustration']) {
+      value[field] = original[field];
+    }
+    for (const field of ['category', 'equipment', 'muscle']) {
+      if (value[field] != null && typeof value[field] !== 'string') throw new Error(`Invalid ${field}`);
+    }
+    const existing = db.prepare("SELECT id FROM records WHERE kind='exercises' AND lower(json_extract(data,'$.name'))=lower(?) AND id<>?").get(name, record.id ?? '');
+    if (existing) throw new Error('An exercise with that name already exists. Choose a different name.');
+  }
   if (kind !== 'exercises') {
     if (value.exercises === undefined) value.exercises = [];
     if (!Array.isArray(value.exercises) || value.exercises.some((exercise: unknown) => !exercise || typeof exercise !== 'object' || Array.isArray(exercise) || typeof (exercise as Record<string, unknown>).name !== 'string' || !(exercise as {name: string}).name.trim())) throw new Error('Exercises must be a list of named exercises');

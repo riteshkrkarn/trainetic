@@ -5,9 +5,20 @@ import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { once } from 'node:events';
+import { DatabaseSync } from 'node:sqlite';
 
 test('web API and MCP share persisted workout data', async () => {
   const dir = await mkdtemp(join(tmpdir(), 'trainetic-test-'));
+  // Simulate the original installation with one starter and two custom entries.
+  const legacy = new DatabaseSync(join(dir, 'trainetic.sqlite'));
+  legacy.exec('CREATE TABLE records (kind TEXT NOT NULL, id TEXT NOT NULL, data TEXT NOT NULL, PRIMARY KEY(kind,id))');
+  const insert = legacy.prepare("INSERT INTO records VALUES ('exercises', ?, ?)");
+  for (const exercise of [
+    { id: 'legacy-squat', name: 'Squat', category: 'Strength', equipment: 'Barbell', muscle: 'Legs' },
+    { id: 'custom', name: 'My movement', category: 'Mobility' },
+    { id: 'custom-row', name: 'Dumbbell row', muscle: 'Custom target', category: 'Other' },
+  ]) insert.run(exercise.id, JSON.stringify(exercise));
+  legacy.close();
   const port = 31357;
   const env = { ...process.env, TRAINETIC_DATA_DIR: dir, PORT: String(port) };
   const web = spawn(process.execPath, ['node_modules/next/dist/bin/next', 'start', '-H', '127.0.0.1', '-p', String(port)], { env, stdio: ['ignore','pipe','pipe'] });
@@ -19,7 +30,15 @@ test('web API and MCP share persisted workout data', async () => {
       await new Promise(resolve => setTimeout(resolve, 200));
     }
     const exercises = await (await fetch(`${base}/api/exercises`)).json();
-    assert.ok(exercises.length >= 10);
+    assert.equal(exercises.length, 897);
+    assert.equal(new Set(exercises.map(exercise => exercise.name.toLowerCase())).size, exercises.length);
+    assert.equal(exercises.find(exercise => exercise.id === 'custom-row').muscle, 'Custom target');
+    assert.equal(exercises.find(exercise => exercise.name === 'Squat').id, 'legacy-squat');
+    assert.equal(exercises.find(exercise => exercise.id === 'custom').name, 'My movement');
+    const guide = await (await fetch(`${base}/api/exercises/legacy-squat`)).json();
+    assert.ok(guide.instructions.length > 0);
+    assert.equal((await fetch(`${base}/api/exercises/custom`)).status, 404);
+    assert.equal((await fetch(`${base}/api/exercises/legacy-squat`, { headers: { origin: 'http://evil.example' } })).status, 400);
     const routineInput = {name:'Push', exercises:[{name:'Bench press', sets:3, reps:'8-12', rest:90}]};
     const routine = await (await fetch(`${base}/api/routines`, {method:'POST', headers:{'content-type':'application/json'}, body:JSON.stringify(routineInput)})).json();
     assert.deepEqual((await (await fetch(`${base}/api/routines`)).json())[0].exercises, routineInput.exercises);
@@ -48,10 +67,15 @@ test('web API and MCP share persisted workout data', async () => {
       {jsonrpc:'2.0',id:3,method:'tools/call',params:{name:'save_workout',arguments:{record:{id:saved.id,exercises:'invalid'}}}},
       {jsonrpc:'2.0',id:4,method:'tools/call',params:{name:'save_workout',arguments:{record:paired}}},
       {jsonrpc:'2.0',id:5,method:'tools/call',params:{name:'save_workout',arguments:{record:{name:'Invalid',exercises:[{name:'Row',setDetails:[{weight:-2}]}]}}}},
-      {jsonrpc:'2.0',id:6,method:'tools/list'}
+      {jsonrpc:'2.0',id:6,method:'tools/list'},
+      {jsonrpc:'2.0',id:7,method:'tools/call',params:{name:'list_exercises',arguments:{query:'barbell squat',limit:1}}},
+      {jsonrpc:'2.0',id:8,method:'tools/call',params:{name:'list_exercises',arguments:{}}}
     ].map(JSON.stringify).join('\n')+'\n');
     let output = ''; for await (const chunk of mcp.stdout) output += chunk;
-    const [message, updated, invalid, created, badSet, schema] = output.trim().split('\n').map(JSON.parse);
+    const [message, updated, invalid, created, badSet, schema, search, page] = output.trim().split('\n').map(JSON.parse);
+    assert.deepEqual(JSON.parse(search.result.content[0].text).map(e => e.id), ['legacy-squat']);
+    assert.equal(JSON.parse(page.result.content[0].text).length, 40);
+    assert.equal((await (await fetch(`${base}/api/exercises`)).json()).length, exercises.length);
     assert.equal(JSON.parse(message.result.content[0].text)[0].id, saved.id);
     const updatedWorkout = JSON.parse(updated.result.content[0].text);
     assert.equal(updatedWorkout.name, 'Renamed session');

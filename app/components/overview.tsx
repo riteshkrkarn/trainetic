@@ -8,6 +8,7 @@ type OverviewProps = {
   routineCount: number;
   onWorkout: (workout?: Workout) => void;
   onHistory: () => void;
+  onProgress: () => void;
   onCreateRoutine: () => void;
 };
 
@@ -30,7 +31,7 @@ function TrainingBanner({ onStart }: { onStart: () => void }) {
   );
 }
 
-function Snapshot({ workouts, routineCount }: Pick<OverviewProps, 'workouts' | 'routineCount'>) {
+function Snapshot({ workouts, routineCount, onProgress }: Pick<OverviewProps, 'workouts' | 'routineCount' | 'onProgress'>) {
   const completed = workouts.filter(workout => workout.status === 'completed');
   const minutes = completed.reduce((total, workout) => total + (Number(workout.duration) || 0), 0);
   const stats = [
@@ -55,6 +56,7 @@ function Snapshot({ workouts, routineCount }: Pick<OverviewProps, 'workouts' | '
           </div>
         ))}
       </dl>
+      <Button variant="text" className="mt-2" onClick={onProgress}>View progress <ArrowRight size={15} /></Button>
     </aside>
   );
 }
@@ -93,7 +95,7 @@ function RecentActivity({ workouts, onWorkout, onHistory }: Pick<OverviewProps, 
   );
 }
 
-export function Overview({ workouts, routineCount, onWorkout, onHistory, onCreateRoutine }: OverviewProps) {
+export function Overview({ workouts, routineCount, onWorkout, onHistory, onProgress, onCreateRoutine }: OverviewProps) {
   const date = new Date().toLocaleDateString(undefined, { weekday: 'long', month: 'short', day: 'numeric' });
 
   return (
@@ -109,7 +111,7 @@ export function Overview({ workouts, routineCount, onWorkout, onHistory, onCreat
       />
       <div className="grid grid-cols-1 gap-[18px] desktop:grid-cols-[minmax(0,2.1fr)_minmax(230px,0.85fr)]">
         <TrainingBanner onStart={() => onWorkout()} />
-        <Snapshot workouts={workouts} routineCount={routineCount} />
+        <Snapshot workouts={workouts} routineCount={routineCount} onProgress={onProgress} />
       </div>
       <div className="mt-8 grid grid-cols-1 gap-6 tablet:mt-10 desktop:grid-cols-[1.45fr_1fr] desktop:gap-9">
         <RecentActivity workouts={workouts} onWorkout={onWorkout} onHistory={onHistory} />

@@ -13,8 +13,10 @@ export type Filters = typeof emptyFilters;
 export function filterExercises(exercises: Exercise[], values: Filters) {
   const query = values.query.trim().toLowerCase();
   return exercises.filter(exercise => {
-    const text = [exercise.name, exercise.muscle, exercise.equipment].join(' ').toLowerCase();
-    return text.includes(query) && filters.every(({ key }) => !values[key] || exercise[key] === values[key]);
+    const text = [exercise.name, exercise.alias, exercise.muscle, exercise.equipment, exercise.discipline,
+      exercise.level, ...(exercise.primary ?? [])].join(' ').toLowerCase();
+    return text.includes(query) && filters.every(({ key }) =>
+      !values[key] || exercise[key] === values[key] || (key === 'muscle' && exercise.primary?.includes(values.muscle)));
   });
 }
 
@@ -42,7 +44,8 @@ export function ExerciseFilters({ exercises, values, onChange, showActivity }: F
       </label>
       <div className={`grid grid-cols-2 gap-2.5 ${showActivity ? 'min-[480px]:grid-cols-3' : ''}`}>
         {fields.map(({ key, label, placeholder }) => {
-          const options = [...new Set(exercises.map(exercise => exercise[key]).filter(Boolean))].sort();
+          const options = [...new Set(exercises.flatMap(exercise =>
+            key === 'muscle' ? [exercise.muscle, ...(exercise.primary ?? [])] : [exercise[key]]).filter(Boolean))].sort();
           return (
             <label
               key={key}
@@ -63,28 +66,5 @@ export function ExerciseFilters({ exercises, values, onChange, showActivity }: F
         })}
       </div>
     </div>
-  );
-}
-
-const tones = [
-  'bg-cobalt-light text-cobalt',
-  'bg-apricot text-rust',
-  'bg-[#e3f2e8] text-[#2e7152]',
-  'bg-[#f0eafa] text-[#7450a6]',
-];
-
-export function exerciseTone(index: number) {
-  return tones[index % tones.length];
-}
-
-export function ResultsCaption({ count, children }: { count: number; children: React.ReactNode }) {
-  return (
-    <>
-      <div className="mb-3 flex items-center justify-between text-[11px] font-semibold text-muted">
-        <span role="status">{count} {count === 1 ? 'exercise' : 'exercises'}</span>
-        {children}
-      </div>
-      {!count && <p className="px-3 py-10 text-center text-muted">No matching exercises. Try a different filter.</p>}
-    </>
   );
 }
