@@ -9,7 +9,8 @@
     "typecheck": "tsc --noEmit",
     "start": "next start -H 127.0.0.1",
     "mcp": "node mcp.js",
-    "test": "npm run build && node --test"
+    "test": "npm run build && node --test",
+    "test:ui": "npm run build && playwright test"
   },
   "engines": {
     "node": ">=22.13"
@@ -22,6 +23,7 @@
     "tsx": "^4.23.15"
   },
   "devDependencies": {
+    "@playwright/test": "^1.66.1",
     "@tailwindcss/turbopack": "^4.3.5",
     "@types/node": "^26.6.11",
     "@types/react": "^19.3.3",
